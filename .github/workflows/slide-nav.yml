@@ -1,0 +1,19 @@
+name: Check slide navigation
+on:
+  push:
+    paths: ['.github/workflows/slide-nav.yml']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python - <<'PY'
+          import zipfile,xml.etree.ElementTree as E
+          z=zipfile.ZipFile('materials/UCAS7.pptx')
+          for i in range(2,18):
+              root=E.fromstring(z.read(f'ppt/slides/slide{i}.xml'))
+              print(i,[(s.find('.//{*}cNvPr').get('name'),x.get('x'),[v.get('val') for v in s.findall('.//{*}srgbClr')][:3],''.join(t.text or '' for t in s.findall('.//{*}t'))[:9]) for s in root.find('.//{*}spTree') if (x:=s.find('.//{*}off')) is not None and int(x.get('y'))<900000][:14])
+          PY
