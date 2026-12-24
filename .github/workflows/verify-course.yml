@@ -1,0 +1,22 @@
+name: Verify course downloads
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/verify-course.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Check anonymous access, byte counts and ZIP integrity
+        run: |
+          set -eu
+          for item in A.zip:10701189 B.zip:31039987 C.zip:24509845 D.zip:4570284 UCAS7.pptx:7322492; do
+            file=${item%:*}
+            curl --retry 3 -fsSL "https://github.com/sxg1020/UCAS-study/releases/download/course-v1/$file" -o "$file"
+            test "$(stat -c %s "$file")" = "${item#*:}"
+            unzip -tq "$file"
+            echo "$file OK" >> "$GITHUB_STEP_SUMMARY"
+          done
