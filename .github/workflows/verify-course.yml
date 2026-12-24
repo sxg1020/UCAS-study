@@ -4,12 +4,13 @@ on:
   push:
     paths: ['.github/workflows/verify-course.yml']
 permissions:
-  contents: read
+  contents: write
 jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
+      - uses: actions/checkout@v4
       - name: Check anonymous access, byte counts and ZIP integrity
         run: |
           set -eu
@@ -20,3 +21,14 @@ jobs:
             unzip -tq "$file"
             echo "$file OK" >> "$GITHUB_STEP_SUMMARY"
           done
+      - name: Copy verified release assets to the course website
+        run: |
+          set -eu
+          mkdir -p materials
+          mv A.zip B.zip C.zip D.zip UCAS7.pptx materials/
+          git add materials/A.zip materials/B.zip materials/C.zip materials/D.zip materials/UCAS7.pptx
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Add verified presentation and four course archives for direct downloads'
+          git push origin HEAD:main
