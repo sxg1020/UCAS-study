@@ -1,19 +1,30 @@
-name: Check slide navigation
+name: Check published group assignments
 on:
+  workflow_dispatch:
   push:
-    paths: ['.github/workflows/slide-nav.yml']
+    paths: ['.github/workflows/slide-nav.yml', 'index.html']
 permissions:
   contents: read
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - run: |
+      - name: Confirm live website and slide navigation
+        run: |
+          for i in $(seq 1 24); do
+            curl -fsSL "https://sxg1020.github.io/UCAS-study/?version=$GITHUB_SHA-$i" -o live.html && cmp -s live.html index.html && break
+            sleep 6
+          done
+          cmp live.html index.html
           python - <<'PY'
-          import zipfile,xml.etree.ElementTree as E
+          import zipfile,xml.etree.ElementTree as E,json,re
           z=zipfile.ZipFile('materials/UCAS7.pptx')
+          html=open('live.html').read()
+          assert '主讲' not in html.split('<script>')[0]
+          nav=json.loads(re.search(r',nav=(\[.*?\]),labels=',html)[1])
           for i in range(2,18):
               root=E.fromstring(z.read(f'ppt/slides/slide{i}.xml'))
-              print(i,[(s.find('.//{*}cNvPr').get('name'),x.get('x'),[v.get('val') for v in s.findall('.//{*}srgbClr')][:3],''.join(t.text or '' for t in s.findall('.//{*}t'))[:9]) for s in root.find('.//{*}spTree') if (x:=s.find('.//{*}off')) is not None and int(x.get('y'))<900000][:14])
+              assert any(''.join(v.text or '' for v in s.findall('.//{*}t'))==nav[i-2] and any(v.get('val')=='19488A' for v in s.findall('.//{*}srgbClr')) for s in root.find('.//{*}spTree'))
           PY
